@@ -1,0 +1,54 @@
+#!/bin/bash
+# meotg: Telegram in this terminal, running on your own cloud VM.
+# The Telegram session and messages stay on the VM; this Mac only shows them.
+set -euo pipefail
+
+usage() {
+  cat <<EOF
+Usage: meotg [OPTION]
+  (none)     open Telegram; close the window or Ctrl-b d to leave it running
+  --setup    first login on the VM (phone number + OTP)
+  --config   apply settings: Enter sends, Option-Enter new line, theme
+  --status   show whether the VM is running
+  --stop     stop the VM (meotg starts it again on next open)
+  -h, --help this help
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+esac
+
+conf="${MEOTG_CONF:-$HOME/.config/meotg/remote.conf}"
+if [ ! -f "$conf" ]; then
+  echo "meotg: missing $conf (needs VM, ZONE, PROJECT, ACCOUNT); see: brew info meotg" >&2
+  exit 1
+fi
+. "$conf"
+if ! command -v gcloud >/dev/null; then
+  echo "meotg: gcloud not found; install the Google Cloud SDK first" >&2
+  exit 1
+fi
+
+gc=(gcloud --project="$PROJECT" --account="$ACCOUNT" --quiet)
+
+vm_status() {
+  "${gc[@]}" compute instances describe "$VM" --zone="$ZONE" --format='value(status)'
+}
+
+case "${1:-}" in
+  "") remote="tmux new -A -s meotg meotg-run" ;;
+  --setup) remote="meotg-run --setup" ;;
+  --config) remote="meotg-config" ;;
+  --status) vm_status; exit 0 ;;
+  --stop) "${gc[@]}" compute instances stop "$VM" --zone="$ZONE"; exit 0 ;;
+  *) usage >&2; exit 1 ;;
+esac
+
+if [ "$(vm_status)" != "RUNNING" ]; then
+  echo "meotg: starting the VM..." >&2
+  "${gc[@]}" compute instances start "$VM" --zone="$ZONE" >/dev/null
+fi
+
+exec "${gc[@]}" compute ssh "$VM" --zone="$ZONE" --tunnel-through-iap \
+  -- -t -o ServerAliveInterval=30 -o LogLevel=ERROR "$remote"
