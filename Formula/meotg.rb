@@ -1,83 +1,31 @@
 class Meotg < Formula
-  desc "Telegram in the terminal: audited nchat build, Telegram only"
-  homepage "https://github.com/d99kris/nchat"
-  # Pinned to the nchat release audited on 2026-11-09. Do not bump without
-  # re-auditing the diff (own code + vendored TDLib against upstream tdlib/td).
-  url "https://github.com/d99kris/nchat/archive/refs/tags/v5.19.18.tar.gz"
-  sha256 "69c3cf421871059f6726c58999d58a11f5a5a45a19828799a276c8b424992f52"
+  desc "Telegram in the terminal, running on your own cloud VM"
+  homepage "https://github.com/lilymooncake/homebrew-meotg"
+  url "https://github.com/lilymooncake/homebrew-meotg/archive/6d33203358bfb8eb4258679428e280c6730e24ef.tar.gz"
+  version "2.0.0"
+  sha256 "3863f652a1ef49ea0150b394009fba6575bb146bb905601ad44fb933b8d93e51"
   license "MIT"
 
-  depends_on "cmake" => :build
-  depends_on "gperf" => :build
-  depends_on "help2man" => :build
-  depends_on "libmagic"
-  depends_on "ncurses"
-  depends_on "openssl@3"
-  depends_on "readline"
-  depends_on "sqlite"
-
   def install
-    args = %w[
-      -DHAS_WHATSAPP=OFF
-      -DHAS_SIGNAL=OFF
-      -DHAS_TESTS=OFF
-    ]
-    system "cmake", "-S", ".", "-B", "build", *args, *std_cmake_args
-    system "cmake", "--build", "build"
-    system "cmake", "--install", "build"
-
-    mv bin/"nchat", bin/"meotg"
-    mv man1/"nchat.1", man1/"meotg.1"
-    pkgshare.install "themes"
-
-    (bin/"meotg-config").write <<~SH
-      #!/bin/bash
-      # Apply Ly's meotg settings: Enter sends, Option-Enter new line,
-      # tomorrow-night theme, config dir readable by this user only.
-      set -euo pipefail
-      dir="${1:-$HOME/.config/nchat}"
-      if pgrep -x meotg >/dev/null || pgrep -x nchat >/dev/null; then
-        echo "meotg is running; quit it (Ctrl-q) first, it rewrites config on exit." >&2
-        exit 1
-      fi
-      mkdir -p "$dir"
-      set_key() {
-        local file="$1" key="$2" value="$3"
-        touch "$file"
-        if grep -q "^${key}=" "$file"; then
-          local tmp
-          tmp="$(mktemp)"
-          K="$key" V="$value" awk 'BEGIN{FS="="} $1==ENVIRON["K"]{print ENVIRON["K"] "=" ENVIRON["V"]; next} {print}' "$file" > "$tmp"
-          mv "$tmp" "$file"
-        else
-          printf '%s=%s\\n' "$key" "$value" >> "$file"
-        fi
-      }
-      set_key "$dir/key.conf" send_msg 'KEY_RETURN'
-      set_key "$dir/key.conf" linebreak '\\33\\15'
-      set_key "$dir/ui.conf" linefeed_on_enter '0'
-      cp "#{pkgshare}/themes/tomorrow-night/"* "$dir/"
-      chmod -R go-rwx "$dir"
-      echo "Applied to $dir"
-    SH
+    bin.install "bin/meotg"
   end
 
   def caveats
     <<~EOS
+      meotg opens Telegram running on your VM over an IAP SSH tunnel.
+      Tell it which VM to use, in ~/.config/meotg/remote.conf:
+        VM=meotg
+        ZONE=asia-southeast1-b
+        PROJECT=<gcp project>
+        ACCOUNT=<gcloud account with IAP access>
+
       First login (needs the OTP from the Telegram app):
         meotg --setup
-
-      Then apply Ly's settings (Enter sends, Option-Enter new line,
-      tomorrow-night theme, config dir locked to your user):
-        meotg-config
-
-      Config and messages live in ~/.config/nchat.
-      Inside tmux, add to ~/.zshrc for full colours:
-        alias meotg="TERM=xterm-256color meotg"
+      Then: meotg --config, and open with: meotg
     EOS
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/meotg --version")
+    assert_match "Usage: meotg", shell_output("MEOTG_CONF=/dev/null #{bin}/meotg --help")
   end
 end
