@@ -1,9 +1,9 @@
 class Meotg < Formula
   desc "Telegram in the terminal, running on your own cloud VM"
   homepage "https://github.com/lilymooncake/homebrew-meotg"
-  url "https://github.com/lilymooncake/homebrew-meotg/archive/6d33203358bfb8eb4258679428e280c6730e24ef.tar.gz"
-  version "2.0.0"
-  sha256 "3863f652a1ef49ea0150b394009fba6575bb146bb905601ad44fb933b8d93e51"
+  url "https://github.com/lilymooncake/homebrew-meotg/archive/7b8709a7d205ef6b5bb3a7e1b24f2ad9f89ef58f.tar.gz"
+  version "2.0.1"
+  sha256 "714886cc8c8638a439720d4a89d1e4f6b4a33b420fcda25feebc587251ccf758"
   license "MIT"
 
   def install
