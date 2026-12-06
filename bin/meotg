@@ -30,7 +30,7 @@ if ! command -v gcloud >/dev/null; then
   exit 1
 fi
 
-gc=(gcloud --project="$PROJECT" --account="$ACCOUNT" --quiet)
+gc=(gcloud --project="$PROJECT" --account="$ACCOUNT" --quiet --verbosity=error)
 
 vm_status() {
   "${gc[@]}" compute instances describe "$VM" --zone="$ZONE" --format='value(status)'
@@ -48,6 +48,11 @@ esac
 if [ "$(vm_status)" != "RUNNING" ]; then
   echo "meotg: starting the VM..." >&2
   "${gc[@]}" compute instances start "$VM" --zone="$ZONE" >/dev/null
+  for _ in $(seq 1 20); do
+    "${gc[@]}" compute ssh "$VM" --zone="$ZONE" --tunnel-through-iap \
+      --command=true -- -o LogLevel=ERROR >/dev/null 2>&1 && break
+    sleep 5
+  done
 fi
 
 exec "${gc[@]}" compute ssh "$VM" --zone="$ZONE" --tunnel-through-iap \
