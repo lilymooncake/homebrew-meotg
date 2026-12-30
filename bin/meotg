@@ -6,9 +6,11 @@ set -euo pipefail
 usage() {
   cat <<EOF
 Usage: meotg [OPTION]
-  (none)     open Telegram; close the window or Ctrl-b d to leave it running
+  (none)     open Telegram; close the pane or window to leave it running
+             (Ctrl-l hides/shows the chat list, Ctrl-q quits meotg)
   --setup    first login on the VM (phone number + OTP)
-  --config   apply settings: Enter sends, Option-Enter new line, theme
+  --config   apply settings (quit meotg first): Enter sends, Option-Enter
+             new line, keys like the Ly iTerm profile, theme, wider list
   --status   show whether the VM is running
   --stop     stop the VM (meotg starts it again on next open)
   -h, --help this help

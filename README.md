@@ -27,8 +27,12 @@ Then:
 ```
 meotg --setup     # first login: choose 1. Telegram, enter phone + OTP
 meotg --config    # Enter sends, Option-Enter new line, tomorrow-night theme
-meotg             # open; close the window or Ctrl-b d to leave it running
+meotg             # open; close the pane or window to leave it running
 ```
+
+Inside meotg: Ctrl-l hides or shows the chat list (remembered), Tab and
+Shift-Tab switch chats, Ctrl-n jumps to a chat by name, the mouse wheel
+moves through messages, Ctrl-q quits.
 
 `meotg --status` and `meotg --stop` check or stop the VM; `meotg` starts it
 again when needed.
