@@ -31,6 +31,16 @@ account key instead of ACCOUNT. meotg keeps it in its own gcloud config
 KEYFILE=~/.config/meotg/key.json
 ```
 
+meotg connects with plain `ssh` through an IAP tunnel; gcloud only opens the
+tunnel and never adds keys to the VM, so the VM's owner registers each
+machine's public key. The key comes from `SSH_KEY` (default
+`~/.ssh/google_compute_engine`) or from an agent, e.g. Secretive, which keeps
+the key in the Secure Enclave and asks for Touch ID on every use:
+
+```
+SSH_AGENT=~/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh
+```
+
 Then:
 
 ```

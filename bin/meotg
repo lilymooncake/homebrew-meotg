@@ -45,9 +45,23 @@ if [ -n "${KEYFILE:-}" ]; then
     }
   fi
 fi
-target="${REMOTE_USER:+$REMOTE_USER@}$VM"
-
 gc=(gcloud --project="$PROJECT" --account="$ACCOUNT" --quiet --verbosity=error)
+
+# Plain ssh through an IAP tunnel: gcloud only opens the tunnel and never adds
+# keys to the VM, so the VM accepts just the keys registered for it.
+# SSH_AGENT: an agent socket, e.g. Secretive's (key in the Secure Enclave,
+# Touch ID on every use). Otherwise SSH_KEY, default gcloud's key file.
+proxy="gcloud compute start-iap-tunnel $VM 22 --listen-on-stdin --project=$PROJECT --zone=$ZONE --account=$ACCOUNT --verbosity=error"
+ssh_opts=(-o "ProxyCommand=$proxy" -o "HostKeyAlias=$VM"
+  -o "UserKnownHostsFile=$HOME/.config/meotg/known_hosts" -o StrictHostKeyChecking=accept-new
+  -o ServerAliveInterval=30 -o LogLevel=ERROR)
+if [ -n "${SSH_AGENT:-}" ]; then
+  ssh_opts+=(-o "IdentityAgent=${SSH_AGENT/#\~/$HOME}")
+else
+  SSH_KEY="${SSH_KEY:-$HOME/.ssh/google_compute_engine}"
+  ssh_opts+=(-i "${SSH_KEY/#\~/$HOME}" -o IdentitiesOnly=yes -o IdentityAgent=none)
+fi
+target="${REMOTE_USER:-$USER}@$VM"
 
 vm_status() {
   "${gc[@]}" compute instances describe "$VM" --zone="$ZONE" --format='value(status)'
@@ -65,12 +79,14 @@ esac
 if [ "$(vm_status)" != "RUNNING" ]; then
   echo "meotg: starting the VM..." >&2
   "${gc[@]}" compute instances start "$VM" --zone="$ZONE" >/dev/null
+  # Wait for sshd without logging in (no Touch ID prompt): it is up once it
+  # answers with "Permission denied".
   for _ in $(seq 1 20); do
-    "${gc[@]}" compute ssh "$target" --zone="$ZONE" --tunnel-through-iap \
-      --command=true -- -o LogLevel=ERROR >/dev/null 2>&1 && break
+    ssh "${ssh_opts[@]}" -o BatchMode=yes -o PreferredAuthentications=none -o LogLevel=INFO \
+      "$target" true 2>&1 | grep -q "Permission denied" && break
     sleep 5
   done
 fi
 
-exec "${gc[@]}" compute ssh "$target" --zone="$ZONE" --tunnel-through-iap \
-  -- -t -o ServerAliveInterval=30 -o LogLevel=ERROR "$remote"
+mkdir -p "$HOME/.config/meotg"
+exec ssh "${ssh_opts[@]}" -t "$target" "$remote"
