@@ -1,9 +1,9 @@
 class Meotg < Formula
   desc "Telegram in the terminal, running on your own cloud VM"
   homepage "https://github.com/lilymooncake/homebrew-meotg"
-  url "https://github.com/lilymooncake/homebrew-meotg/archive/e440e66e9ee6d4b01f9b0fd0392d0445688a4c20.tar.gz"
-  version "2.0.2"
-  sha256 "dc3cb350b04302a7244efbb89be17f2c9f33f9780a5c846d21f4ebdb616aa64e"
+  url "https://github.com/lilymooncake/homebrew-meotg/archive/b385ed22917c6e52cd232130aa8cbbaccc55732a.tar.gz"
+  version "2.0.3"
+  sha256 "32a7b5fa045693713920015b30558064129e00ac309c72ca935204a5c48a4744"
   license "MIT"
 
   def install
@@ -18,6 +18,9 @@ class Meotg < Formula
         ZONE=asia-southeast1-b
         PROJECT=<gcp project>
         ACCOUNT=<gcloud account with IAP access>
+        REMOTE_USER=<user on the VM, optional>
+      or, instead of ACCOUNT, a service account key (own gcloud config):
+        KEYFILE=~/.config/meotg/key.json
 
       First login (needs the OTP from the Telegram app):
         meotg --setup
