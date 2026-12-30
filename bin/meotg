@@ -23,7 +23,7 @@ esac
 
 conf="${MEOTG_CONF:-$HOME/.config/meotg/remote.conf}"
 if [ ! -f "$conf" ]; then
-  echo "meotg: missing $conf (needs VM, ZONE, PROJECT, ACCOUNT); see: brew info meotg" >&2
+  echo "meotg: missing $conf (needs VM, ZONE, PROJECT, and ACCOUNT or KEYFILE); see: brew info meotg" >&2
   exit 1
 fi
 . "$conf"
@@ -31,6 +31,21 @@ if ! command -v gcloud >/dev/null; then
   echo "meotg: gcloud not found; install the Google Cloud SDK first" >&2
   exit 1
 fi
+
+# KEYFILE: a service account key. It gets its own gcloud config dir, so the
+# machine's normal gcloud login (if any) is neither used nor changed.
+if [ -n "${KEYFILE:-}" ]; then
+  KEYFILE="${KEYFILE/#\~/$HOME}"
+  export CLOUDSDK_CONFIG="$HOME/.config/meotg/gcloud"
+  ACCOUNT="${ACCOUNT:-$(sed -n 's/.*"client_email": *"\([^"]*\)".*/\1/p' "$KEYFILE")}"
+  if ! gcloud auth list --format='value(account)' 2>/dev/null | grep -qx "$ACCOUNT"; then
+    gcloud auth activate-service-account --key-file="$KEYFILE" --quiet >/dev/null 2>&1 || {
+      echo "meotg: could not use the key in $KEYFILE" >&2
+      exit 1
+    }
+  fi
+fi
+target="${REMOTE_USER:+$REMOTE_USER@}$VM"
 
 gc=(gcloud --project="$PROJECT" --account="$ACCOUNT" --quiet --verbosity=error)
 
@@ -51,11 +66,11 @@ if [ "$(vm_status)" != "RUNNING" ]; then
   echo "meotg: starting the VM..." >&2
   "${gc[@]}" compute instances start "$VM" --zone="$ZONE" >/dev/null
   for _ in $(seq 1 20); do
-    "${gc[@]}" compute ssh "$VM" --zone="$ZONE" --tunnel-through-iap \
+    "${gc[@]}" compute ssh "$target" --zone="$ZONE" --tunnel-through-iap \
       --command=true -- -o LogLevel=ERROR >/dev/null 2>&1 && break
     sleep 5
   done
 fi
 
-exec "${gc[@]}" compute ssh "$VM" --zone="$ZONE" --tunnel-through-iap \
+exec "${gc[@]}" compute ssh "$target" --zone="$ZONE" --tunnel-through-iap \
   -- -t -o ServerAliveInterval=30 -o LogLevel=ERROR "$remote"
